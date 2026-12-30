@@ -72,7 +72,7 @@ The transactions were sent in the order 1 to 20 and read in this order: 4, 5, 18
 | 4 | consumer-3 | 9 | 2 |
 | 4 | consumer-4 | 0 | none |
 
-## Reflection questions
+
 
 ## Reflection questions
 
