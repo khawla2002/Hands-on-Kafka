@@ -1,0 +1,16 @@
+
+$ docker compose up -d
+
+$ docker ps --filter name=kafka-cli-lab
+CONTAINER ID   IMAGE                COMMAND                  CREATED         STATUS         PORTS      NAMES
+ec112902193c   apache/kafka:3.9.0   "/__cacert_entrypoin…"   2 seconds ago   Up 2 seconds   9092/tcp   kafka-cli-lab
+
+$ docker exec kafka-cli-lab ./kafka-metadata-quorum.sh --bootstrap-server localhost:9092 describe --status
+ClusterId:              5L6g3nShT-eMCtK--X86sw
+LeaderId:               1
+LeaderEpoch:            1
+HighWatermark:          10
+MaxFollowerLag:         0
+MaxFollowerLagTimeMs:   0
+CurrentVoters:          [{"id": 1, "directoryId": null, "endpoints": ["CONTROLLER://localhost:9093"]}]
+CurrentObservers:       []

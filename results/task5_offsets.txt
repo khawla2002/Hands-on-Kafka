@@ -1,0 +1,94 @@
+
+# First start of the group offsets-demo
+
+$ docker exec kafka-cli-lab ./kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic transactions --timeout-ms 10000 --property print.partition=true --property print.offset=true --property print.key=true --group offsets-demo --from-beginning
+Partition:1	Offset:0	110	4,110,315.02,2024-01-01 10:01:02
+Partition:1	Offset:1	110	5,110,84.83,2024-01-01 10:01:19
+Partition:1	Offset:2	110	18,110,331.33,2024-01-01 10:06:06
+Partition:2	Offset:0	103	1,103,171.07,2024-01-01 10:00:20
+Partition:2	Offset:1	104	2,104,337.1,2024-01-01 10:00:26
+Partition:2	Offset:2	105	3,105,115.75,2024-01-01 10:00:34
+Partition:2	Offset:3	103	7,103,258.89,2024-01-01 10:02:08
+Partition:2	Offset:4	104	9,104,42.27,2024-01-01 10:02:32
+Partition:2	Offset:5	105	11,105,93.49,2024-01-01 10:03:18
+Partition:2	Offset:6	103	19,103,251.95,2024-01-01 10:06:43
+Partition:2	Offset:7	103	20,103,98.07,2024-01-01 10:06:50
+Partition:0	Offset:0	102	6,102,474.14,2024-01-01 10:01:28
+Partition:0	Offset:1	102	8,102,105.6,2024-01-01 10:02:16
+Partition:0	Offset:2	106	10,106,170.17,2024-01-01 10:03:09
+Partition:0	Offset:3	102	12,102,272.85,2024-01-01 10:03:52
+Partition:0	Offset:4	108	13,108,227.74,2024-01-01 10:04:29
+Partition:0	Offset:5	106	14,106,82.01,2024-01-01 10:04:37
+Partition:0	Offset:6	108	15,108,353.71,2024-01-01 10:04:47
+Partition:0	Offset:7	108	16,108,381.58,2024-01-01 10:05:04
+Partition:0	Offset:8	100	17,100,364.4,2024-01-01 10:05:41
+Processed a total of 20 messages
+
+$ docker exec kafka-cli-lab ./kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group offsets-demo
+
+Consumer group 'offsets-demo' has no active members.
+
+GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+offsets-demo    transactions    1          3               3               0               -               -               -
+offsets-demo    transactions    2          8               8               0               -               -               -
+offsets-demo    transactions    0          9               9               0               -               -               -
+# Restart, same command
+
+$ docker exec kafka-cli-lab ./kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic transactions --timeout-ms 10000 --property print.partition=true --property print.offset=true --property print.key=true --group offsets-demo --from-beginning
+Processed a total of 0 messages
+
+# 5 new messages while the consumer is stopped
+
+$ sed -n '22,26p' data/transactions.csv | awk -F, '{print $2":"$0}' | docker exec -i kafka-cli-lab ./kafka-console-producer.sh --bootstrap-server localhost:9092 --topic transactions --property parse.key=true --property key.separator=:
+(5 messages sent)
+
+$ docker exec kafka-cli-lab ./kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group offsets-demo
+
+Consumer group 'offsets-demo' has no active members.
+
+GROUP           TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID     HOST            CLIENT-ID
+offsets-demo    transactions    1          3               4               1               -               -               -
+offsets-demo    transactions    2          8               8               0               -               -               -
+offsets-demo    transactions    0          9               13              4               -               -               -
+# Restart: only the new messages
+
+$ docker exec kafka-cli-lab ./kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic transactions --timeout-ms 10000 --property print.partition=true --property print.offset=true --property print.key=true --group offsets-demo
+Partition:1	Offset:3	110	23,110,256.05,2024-01-01 10:07:55
+Partition:0	Offset:9	106	21,106,210.52,2024-01-01 10:07:13
+Partition:0	Offset:10	108	22,108,81.04,2024-01-01 10:07:35
+Partition:0	Offset:11	100	24,100,450.75,2024-01-01 10:08:18
+Partition:0	Offset:12	108	25,108,57.54,2024-01-01 10:08:45
+Processed a total of 5 messages
+
+# Replay: move the group back to the first offset
+
+$ docker exec kafka-cli-lab ./kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group offsets-demo --topic transactions --reset-offsets --to-earliest --execute
+
+GROUP                          TOPIC                          PARTITION  NEW-OFFSET     offsets-demo                   transactions                   1          0              offsets-demo                   transactions                   2          0              offsets-demo                   transactions                   0          0              
+$ docker exec kafka-cli-lab ./kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic transactions --timeout-ms 10000 --property print.partition=true --property print.offset=true --property print.key=true --group offsets-demo
+Partition:1	Offset:0	110	4,110,315.02,2024-01-01 10:01:02
+Partition:1	Offset:1	110	5,110,84.83,2024-01-01 10:01:19
+Partition:1	Offset:2	110	18,110,331.33,2024-01-01 10:06:06
+Partition:1	Offset:3	110	23,110,256.05,2024-01-01 10:07:55
+Partition:2	Offset:0	103	1,103,171.07,2024-01-01 10:00:20
+Partition:2	Offset:1	104	2,104,337.1,2024-01-01 10:00:26
+Partition:2	Offset:2	105	3,105,115.75,2024-01-01 10:00:34
+Partition:2	Offset:3	103	7,103,258.89,2024-01-01 10:02:08
+Partition:2	Offset:4	104	9,104,42.27,2024-01-01 10:02:32
+Partition:2	Offset:5	105	11,105,93.49,2024-01-01 10:03:18
+Partition:2	Offset:6	103	19,103,251.95,2024-01-01 10:06:43
+Partition:2	Offset:7	103	20,103,98.07,2024-01-01 10:06:50
+Partition:0	Offset:0	102	6,102,474.14,2024-01-01 10:01:28
+Partition:0	Offset:1	102	8,102,105.6,2024-01-01 10:02:16
+Partition:0	Offset:2	106	10,106,170.17,2024-01-01 10:03:09
+Partition:0	Offset:3	102	12,102,272.85,2024-01-01 10:03:52
+Partition:0	Offset:4	108	13,108,227.74,2024-01-01 10:04:29
+Partition:0	Offset:5	106	14,106,82.01,2024-01-01 10:04:37
+Partition:0	Offset:6	108	15,108,353.71,2024-01-01 10:04:47
+Partition:0	Offset:7	108	16,108,381.58,2024-01-01 10:05:04
+Partition:0	Offset:8	100	17,100,364.4,2024-01-01 10:05:41
+Partition:0	Offset:9	106	21,106,210.52,2024-01-01 10:07:13
+Partition:0	Offset:10	108	22,108,81.04,2024-01-01 10:07:35
+Partition:0	Offset:11	100	24,100,450.75,2024-01-01 10:08:18
+Partition:0	Offset:12	108	25,108,57.54,2024-01-01 10:08:45
+Processed a total of 25 messages
